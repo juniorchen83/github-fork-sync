@@ -6,22 +6,41 @@
 
 ## 安装
 
-脚本需要 `sh`、Python 3.9 或更高版本，以及 GitHub CLI（`gh`）。在 Windows 上可以通过 Git Bash 或 WSL 运行。如果还没登录 GitHub CLI，在终端运行 `gh auth login`。
+### 方式一：让 Agent 安装
 
-下载或克隆本项目。在项目目录按你使用的工具选一条命令运行，然后在该工具中手动调用 Skill。
+把下面这段话复制到你平时使用的 Agent 对话里。
 
-| 工具 | 安装命令 | 调用方式 |
+```text
+请为我安装 GitHub Fork Sync Skill。
+仓库地址是 https://github.com/juniorchen83/github-fork-sync
+
+请把仓库的 main 分支下载到临时目录，找到当前客户端的 Skills 目录。
+用 sh 运行仓库里的 scripts/install_skill.sh，传入对应的客户端参数
+（codex、claude、opencode 或 kimi）和实际的 Skills 目录。
+如果用的是其他兼容客户端，把解压后的目录改名为 github-fork-sync，
+再将整个目录放进该工具的 Skills 目录。已有同名 Skill 时，更新原安装位置。
+
+安装后告诉我装在哪里、怎么手动调用。请只完成安装，等我自己调用这个 Skill。
+```
+
+### 方式二：下载 ZIP 自己解压
+
+1. [下载 main 分支的 ZIP](https://github.com/juniorchen83/github-fork-sync/archive/refs/heads/main.zip)。
+2. 把压缩包解到下表中的 Skills 目录，并把解压得到的 `github-fork-sync-main` 文件夹改名为 `github-fork-sync`。确认打开这个文件夹后能直接看到 `SKILL.md` 和 `scripts/`。
+3. 回到客户端，按下表手动调用 Skill。
+
+| 工具 | 默认 Skills 目录 | 手动调用 |
 | --- | --- | --- |
-| Codex | `sh scripts/install_skill.sh codex` | 输入 `$github-fork-sync`，或从 Skills 列表选择 |
-| Claude Code | `sh scripts/install_skill.sh claude` | 输入 `/github-fork-sync` |
-| OpenCode | `sh scripts/install_skill.sh opencode` | 支持 Skill 标签的版本可用 `@github-fork-sync`。也可明确要求通过 `skill` 工具加载 `github-fork-sync` |
-| Kimi Code | `sh scripts/install_skill.sh kimi` | 输入 `/skill:github-fork-sync`，或从 Skills 列表选择 |
+| Codex | `~/.agents/skills/` | `$github-fork-sync`，或从 Skills 列表选择 |
+| Claude Code | `~/.claude/skills/` | `/github-fork-sync` |
+| OpenCode | `~/.config/opencode/skills/` | 支持标签的版本用 `@github-fork-sync`。也可请 Agent 通过 `skill` 工具加载 |
+| Kimi Code | `~/.kimi-code/skills/` | `/skill:github-fork-sync`，或从 Skills 列表选择 |
 
-如果已经安装过，或你的工具使用自定义目录，可以把原来的 Skills 目录作为第二个参数。比如原来用共享目录安装的 Kimi Code 用户，可以运行 `sh scripts/install_skill.sh kimi "$HOME/.agents/skills"` 更新原安装。
-
-使用其他支持 Agent Skills 的工具时，把 `SKILL.md`、`LICENSE` 和 `scripts/` 中的两个 `github_fork_sync` 脚本放进该工具的 `github-fork-sync/` Skill 目录，保留 `scripts/` 这一层，然后用工具自己的方式手动调用。
+如果改过 Skills 目录，或使用其他兼容工具，解压到该工具实际读取的目录即可。方式一还会为支持的客户端关闭自动调用。
 
 ## 第一次使用
+
+运行脚本需要 `sh`、Python 3.9 或更高版本，以及 GitHub CLI（`gh`）。在 Windows 上可以使用 Git Bash 或 WSL。如果还没登录 GitHub CLI，在终端运行 `gh auth login`。
 
 1. Skill 会先检查运行环境和 GitHub 登录状态，然后列出各个 fork 是否落后、领先或已与直接上游一致。有可用的比较链接时，可以点开查看待引入的提交和文件差异。
 2. 如果有 fork 显示「上游待确认」，先核对清单里的直接上游，再在对话中确认对应的仓库。确认后，Skill 会把上游记在本机。重新调用 Skill 就可以继续。如果某个 fork 的直接上游变了，需要重新确认。
