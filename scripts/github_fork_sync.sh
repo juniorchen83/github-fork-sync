@@ -3,7 +3,8 @@ set -u
 
 usage() {
     printf '%s\n' '用法：github_fork_sync.sh setup [--assist]' >&2
-    printf '%s\n' '      github_fork_sync.sh check|sync [--repo owner/name ...] [--expect-account LOGIN] [--json]' >&2
+    printf '%s\n' '      github_fork_sync.sh check [--repo owner/name ...] [--expect-account LOGIN] [--json]' >&2
+    printf '%s\n' '      github_fork_sync.sh sync --confirm --expect-account LOGIN --repo owner/name [--repo owner/name ...] [--json]' >&2
     printf '%s\n' '      github_fork_sync.sh confirm-upstream --expect-account LOGIN --binding owner/name=FORK_ID:UPSTREAM_ID [--binding ...] [--json]' >&2
     printf '%s\n' '直接运行本脚本无参数时默认 setup；skill 入口的无参数引导流程见 SKILL.md。未知参数退出 2。' >&2
 }
@@ -24,25 +25,28 @@ resolve_script_path() {
     RESOLVED_SCRIPT=$resolved_script
 }
 
-if [ -n "${KIMI_SKILL_DIR-}" ]; then
-    SKILL_DIR=$KIMI_SKILL_DIR
-else
-    case $0 in
-        */*) SCRIPT_PATH=$0 ;;
-        *) SCRIPT_PATH=$(command -v "$0" 2>/dev/null || printf '%s' "$0") ;;
-    esac
-    resolve_script_path "$SCRIPT_PATH" || {
-        printf '%s\n' '无法解析脚本软链接；请通过 KIMI_SKILL_DIR 指定 skill 根目录。' >&2
-        exit 2
-    }
-    SCRIPT_DIR=$(CDPATH='' cd -P "$(dirname "$RESOLVED_SCRIPT")" 2>/dev/null && pwd) || {
-        printf '%s\n' '无法定位 skill 目录；请通过 KIMI_SKILL_DIR 指定。' >&2
-        exit 2
-    }
+case $0 in
+    */*) SCRIPT_PATH=$0 ;;
+    *) SCRIPT_PATH=$(command -v "$0" 2>/dev/null || printf '%s' "$0") ;;
+esac
+
+SKILL_DIR=''
+if resolve_script_path "$SCRIPT_PATH" &&
+    SCRIPT_DIR=$(CDPATH='' cd -P "$(dirname "$RESOLVED_SCRIPT")" 2>/dev/null && pwd); then
     case ${SCRIPT_DIR##*/} in
         scripts) SKILL_DIR=$(dirname "$SCRIPT_DIR") ;;
         *) SKILL_DIR=$SCRIPT_DIR ;;
     esac
+fi
+
+# Older Kimi Code installs may provide only the directory as a fallback.
+if [ -n "${KIMI_SKILL_DIR-}" ] &&
+    { [ -z "$SKILL_DIR" ] || [ ! -r "${SKILL_DIR%/}/scripts/github_fork_sync.py" ]; }; then
+    SKILL_DIR=$KIMI_SKILL_DIR
+fi
+if [ -z "$SKILL_DIR" ]; then
+    printf '%s\n' '无法定位 Skill 目录。请用已安装的脚本路径运行，或检查软链接目标。' >&2
+    exit 2
 fi
 PY_SCRIPT="${SKILL_DIR%/}/scripts/github_fork_sync.py"
 
@@ -90,6 +94,8 @@ validate_binding_value() {
 
 validate_operation_args() {
     binding_set=0
+    repo_set=0
+    confirmed=0
     while [ "$#" -gt 0 ]; do
         case $1 in
             --json)
@@ -99,11 +105,18 @@ validate_operation_args() {
                 [ "$mode" != 'confirm-upstream' ] || return 1
                 [ "$#" -ge 2 ] || return 1
                 validate_repo_value "$2" || return 1
+                repo_set=1
                 shift 2
                 ;;
             --repo=*)
                 [ "$mode" != 'confirm-upstream' ] || return 1
                 validate_repo_value "${1#--repo=}" || return 1
+                repo_set=1
+                shift
+                ;;
+            --confirm)
+                [ "$mode" = 'sync' ] || return 1
+                confirmed=1
                 shift
                 ;;
             --binding)
@@ -137,9 +150,17 @@ validate_operation_args() {
                 ;;
         esac
     done
-    if [ "$mode" = 'confirm-upstream' ]; then
-        [ "$binding_set" -eq 1 ] && [ "$EXPECT_ACCOUNT_SET" -eq 1 ] || return 1
-    fi
+    case $mode in
+        confirm-upstream)
+            [ "$binding_set" -eq 1 ] && [ "$EXPECT_ACCOUNT_SET" -eq 1 ] || return 1
+            ;;
+        sync)
+            if [ "$confirmed" -ne 1 ] || [ "$EXPECT_ACCOUNT_SET" -ne 1 ] || [ "$repo_set" -ne 1 ]; then
+                printf '%s\n' '请先用 check 核对范围。sync 需要 --confirm、--expect-account 和至少一个 --repo。' >&2
+                return 1
+            fi
+            ;;
+    esac
     return 0
 }
 
@@ -475,7 +496,7 @@ check_python_script() {
     else
         script_status='缺失'
         script_evidence="缺失或不可读：$PY_SCRIPT"
-        script_fix="确认 skill 文件完整；检查 \${KIMI_SKILL_DIR} 与软链接目标后重新安装。"
+        script_fix='确认 scripts/ 中的 Shell 和 Python 文件都在，并检查软链接目标。'
         script_assist='可指导修复安装'
     fi
 }

@@ -1322,6 +1322,9 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="OWNER/NAME=FORK_ID:UPSTREAM_ID",
         help="confirm-upstream 的仓库和来源确认，可重复传入",
     )
+    parser.add_argument(
+        "--confirm", action="store_true", help="明确确认同步指定账号下的指定 fork",
+    )
     parser.add_argument("--json", action="store_true", help="stdout 输出 JSON，批量进度输出到 stderr")
     return parser
 
@@ -1336,6 +1339,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             parser.error("同一 fork 只能确认一次")
     elif args.binding:
         parser.error("--binding 只能用于 confirm-upstream")
+    if args.mode == "sync":
+        if not args.confirm or not args.expect_account or not args.repo:
+            parser.error("请先用 check 核对范围。sync 需要 --confirm、--expect-account 和至少一个 --repo。")
+    elif args.confirm:
+        parser.error("--confirm 只能用于 sync")
     requested = unique_requested_repositories(args.repo)
     executable = shutil.which("gh")
     if not executable:
