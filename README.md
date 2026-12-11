@@ -1,5 +1,7 @@
 # GitHub Fork Sync
 
+**简体中文** / [English](README_EN.md)
+
 如果你在 GitHub 上 fork 了几个项目，这个 Skill 可以帮你找出哪些 fork 落后于原仓库。你可以先看差了哪些提交，再选几个要更新的仓库，或者这次只查看结果。
 
 同步只更新你自己 fork 的默认分支。同步会保留你在 fork 上做的提交，遇到合并冲突会停下来并报告。
